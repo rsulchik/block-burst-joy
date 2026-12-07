@@ -1,6 +1,6 @@
 # Block Burst Joy
 
-Создай мобильную игру-головоломку в стиле Block Blast (блочная головоломка на сетке).
+Money Blast — мобильная блочная головоломка на сетке.
 
 ОСНОВНАЯ МЕХАНИКА:
 
@@ -82,3 +82,24 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Flutter version
+
+The Flutter implementation lives in [`flutter_app`](flutter_app/). It includes the 8×8 game, drag-and-drop pieces, undo and pause, Russian/Turkmen UI, daily seeded challenge, themes, profiles, referral links, Supabase sign-in and sync, wallet tasks, leaderboard, sound, vibration, reminders, sharing, and interstitial ads.
+
+Run the Android app from PowerShell in `flutter_app`:
+
+```powershell
+./scripts/run_flutter.ps1
+```
+
+Build Android APK or Flutter Web/PWA:
+
+```powershell
+./scripts/build_flutter.ps1 apk
+./scripts/build_flutter.ps1 web
+```
+
+The scripts read `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ADMOB_INTERSTITIAL_ID` from the repository root `.env` without printing their values. For a production Android AdMob build, also set `VITE_ADMOB_APP_ID` in `.env`; otherwise the Google test app ID is used.
+
+The previous Vite/Capacitor source is retained during the migration so existing deployments and user data remain available while the Flutter version is adopted.

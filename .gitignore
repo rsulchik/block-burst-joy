@@ -36,3 +36,11 @@ android/upload-keystore.jks
 *.njsproj
 *.sln
 *.sw?
+
+.tools/
+android/.tools/
+flutter_app/
+.output/
+dist/
+node_modules/
+

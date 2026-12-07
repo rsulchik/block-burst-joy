@@ -28,9 +28,9 @@ export default defineConfig({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'robots.txt', 'icon-192.svg', 'icon-512.svg'],
         manifest: {
-          name: 'Block Blast Joy',
-          short_name: 'Block Blast',
-          description: 'Мобильная игра-головоломка в стиле Block Blast',
+          name: 'Money Blast',
+          short_name: 'Money Blast',
+          description: 'Мобильная игра-головоломка Money Blast',
           theme_color: '#1a2030',
           background_color: '#1a2030',
           display: 'standalone',

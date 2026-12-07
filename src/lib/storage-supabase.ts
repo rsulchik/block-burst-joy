@@ -302,14 +302,16 @@ export async function saveBestScore(userId: string, score: number): Promise<bool
   const savedLocally = saveLocalBestScore(userId, score);
   if (!isOnline()) return savedLocally;
 
-  const { error } = await supabase
-    .from('best_scores')
-    .upsert({
-      user_id: userId,
-      score,
-    }, {
-      onConflict: 'user_id',
-    });
+  const rpcResult = await supabase.rpc('save_best_score', { p_score: Math.floor(score) });
+  if (!rpcResult.error) return savedLocally || true;
+
+  // Keep older installations working until migration 028 is applied. The
+  // server RPC is preferred because it uses GREATEST and cannot lower a
+  // player's permanent record when an old device reconnects.
+  const { error } = await supabase.from('best_scores').upsert({
+    user_id: userId,
+    score,
+  }, { onConflict: 'user_id' });
 
   if (error) {
     console.error('Save best score error:', error);
@@ -345,28 +347,149 @@ export async function syncBestScore(userId: string): Promise<boolean> {
   return saveBestScore(userId, score);
 }
 
+// v2 starts with an empty cache so scores saved by the old code from daily
+// challenges cannot be replayed into the regular-game leaderboard.
+const DAILY_LEADERBOARD_PREFIX = "blockblast.daily-leaderboard.v2:";
+
+function currentUtcDayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function dailyLeaderboardKey(userId: string) {
+  return `${DAILY_LEADERBOARD_PREFIX}${userId}:${currentUtcDayKey()}`;
+}
+
+function loadLocalDailyLeaderboardScore(userId: string): number | null {
+  if (!canUseLocalStorage()) return null;
+  try {
+    const raw = window.localStorage.getItem(dailyLeaderboardKey(userId));
+    if (raw === null) return null;
+    const score = Number(raw);
+    return Number.isFinite(score) && score >= 0 ? score : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalDailyLeaderboardScore(userId: string, score: number) {
+  if (!canUseLocalStorage()) return false;
+  try {
+    const current = loadLocalDailyLeaderboardScore(userId) ?? 0;
+    window.localStorage.setItem(dailyLeaderboardKey(userId), String(Math.max(current, score)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function submitDailyLeaderboardScore(score: number): Promise<boolean> {
+  const { error } = await supabase.rpc("record_daily_score", { current_score: score });
+  if (error) {
+    console.error("Daily leaderboard score error:", error);
+    return false;
+  }
+  return true;
+}
+
+export async function saveDailyLeaderboardScore(userId: string, score: number): Promise<boolean> {
+  if (!Number.isFinite(score) || score < 0) return false;
+  const savedLocally = saveLocalDailyLeaderboardScore(userId, score);
+  if (!isOnline()) return savedLocally;
+  const savedRemotely = await submitDailyLeaderboardScore(score);
+  return savedLocally || savedRemotely;
+}
+
+/** Sends today's cached regular-game leaderboard score after connectivity returns. */
+export async function syncDailyLeaderboardScore(userId: string): Promise<boolean> {
+  const score = loadLocalDailyLeaderboardScore(userId);
+  if (score === null || !isOnline()) return false;
+  return submitDailyLeaderboardScore(score);
+}
+
 export type LeaderboardEntry = {
+  userId: string;
   name: string;
   score: number;
 };
 
+function mapLeaderboardRows(data: unknown): LeaderboardEntry[] {
+  if (!Array.isArray(data)) return [];
+
+  return data.flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const row = entry as Record<string, unknown>;
+    const name = typeof row["name"] === "string" && row["name"].trim() ? row["name"] : "Unknown";
+    const score = Number(row["score"]);
+    if (!Number.isFinite(score) || score < 0) return [];
+
+    return [{
+      userId: typeof row["user_id"] === "string" && row["user_id"]
+        ? row["user_id"]
+        : `leaderboard-entry-${index}-${name}-${score}`,
+      name,
+      score,
+    }];
+  });
+}
+
 export async function getLeaderboard(limit: number = 50): Promise<LeaderboardEntry[]> {
-  // Прямой запрос с LEFT JOIN через Supabase
-  const { data, error } = await supabase.rpc('get_leaderboard', {
+  const { data, error } = await supabase.rpc("get_daily_leaderboard", {
     limit_count: limit,
   });
 
   if (error) {
-    console.error('Leaderboard error:', error);
+    // Keep older installations usable until migration 019 is applied.
+    const legacy = await supabase.rpc("get_leaderboard", { limit_count: limit });
+    if (legacy.error) {
+      console.error("Daily leaderboard error:", error);
+      return [];
+    }
+    return mapLeaderboardRows(legacy.data);
+  }
+
+  return mapLeaderboardRows(data);
+}
+
+export async function getAllTimeLeaderboard(limit: number = 50): Promise<LeaderboardEntry[]> {
+  const { data, error } = await supabase.rpc("get_all_time_leaderboard", {
+    limit_count: limit,
+  });
+
+  if (!error) return mapLeaderboardRows(data);
+
+  // Do not fall back to get_leaderboard: on some older deployments that RPC
+  // is the daily board. Read the permanent scores directly instead, and use
+  // any profile rows visible to the current session for their names.
+  const [scoresResult, profilesResult] = await Promise.all([
+    supabase
+      .from('best_scores')
+      .select('user_id, score, updated_at')
+      .order('score', { ascending: false })
+      .order('updated_at', { ascending: true })
+      .order('user_id', { ascending: true })
+      .limit(Math.max(1, Math.min(limit, 100))),
+    supabase.from('profiles').select('id, name').limit(1000),
+  ]);
+
+  if (scoresResult.error) {
+    console.error("All-time leaderboard error:", error);
     return [];
   }
 
-  if (!data) {
-    return [];
+  const names = new Map<string, string>();
+  for (const profile of profilesResult.data ?? []) {
+    if (typeof profile.id === 'string' && typeof profile.name === 'string' && profile.name.trim()) {
+      names.set(profile.id, profile.name);
+    }
   }
 
-  return data.map((entry: any) => ({
-    name: entry.name || 'Unknown',
-    score: entry.score,
-  }));
+  return (scoresResult.data ?? []).flatMap((row) => {
+    const score = Number(row.score);
+    if (typeof row.user_id !== 'string' || !Number.isFinite(score) || score < 0) return [];
+    return [{
+      userId: row.user_id,
+      name: names.get(row.user_id) ?? 'Unknown',
+      score,
+    }];
+  });
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Block Blast Joy",
-  "short_name": "Block Blast",
-  "description": "Мобильная игра-головоломка в стиле Block Blast",
+  "name": "Money Blast",
+  "short_name": "Money Blast",
+  "description": "Мобильная игра-головоломка Money Blast",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1a2030",

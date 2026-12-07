@@ -77,10 +77,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Block Blast" },
+      { title: "Money Blast" },
       { name: "description", content: "Собирай линии, взрывай блоки" },
       { name: "theme-color", content: "#1a2030" },
-      { property: "og:title", content: "Block Blast" },
+      { property: "og:title", content: "Money Blast" },
       { property: "og:description", content: "Собирай линии, взрывай блоки" },
       { property: "og:type", content: "website" },
     ],
@@ -129,7 +129,6 @@ function RootComponent() {
         const { StatusBar, Style } = await import("@capacitor/status-bar");
         await StatusBar.setOverlaysWebView({ overlay: false });
         await StatusBar.setStyle({ style: Style.Dark });
-        await StatusBar.setBackgroundColor({ color: "#1a2030" });
       } catch {
         /* веб или плагин ещё не установлен */
       }

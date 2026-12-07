@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.blockblast.joy",
-  appName: "Block Blast",
+  appName: "Money Blast",
   webDir: "dist/client",
   server: {
     androidScheme: "https",
@@ -13,7 +13,7 @@ const config: CapacitorConfig = {
   plugins: {
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#1a2030",
+      overlaysWebView: false,
     },
     PushNotifications: {
       presentationOptions: ["badge", "sound", "alert"],

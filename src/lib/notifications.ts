@@ -13,9 +13,93 @@ export type DailyTask = {
   title: string;
   description: string;
   target_score: number;
+  task_key: string;
+  target_value: number;
   reward_points: number;
   created_at: string;
+  completed?: boolean;
 };
+
+export type WalletWithdrawalRequest = {
+  id: string;
+  amount: number;
+  status: 'pending';
+};
+
+export const ADMIN_USER_ID = '8cda3ba6-c482-43d9-8f9c-f3cd02b5817b';
+
+export type AdminWithdrawalRequest = {
+  id: string;
+  user_id: string;
+  amount: number;
+  requested_at: string;
+  player_name: string;
+  player_phone: string;
+};
+
+export type AdminWalletCreditEvent = {
+  id: string;
+  userId: string;
+  playerName: string;
+  amount: number;
+  reason: string;
+  createdAt: string;
+};
+
+export type AdminAdViewStat = {
+  userId: string;
+  playerName: string;
+  playerPhone: string;
+  viewCount: number;
+  lastViewedAt: string;
+};
+
+export type ReferralPlayer = {
+  id: string;
+  name: string;
+  phone: string;
+  ad_views: number;
+  reward_granted: boolean;
+};
+
+export type ReferralAdViewProgress = {
+  viewCount: number;
+  rewardGranted: boolean;
+  rewardClaimed: boolean;
+};
+
+/** Records one ad view after the ad SDK confirms that an ad was shown. */
+export async function recordReferralAdView(): Promise<ReferralAdViewProgress> {
+  const { data, error } = await supabase.rpc('record_referral_ad_view');
+
+  if (error) throw error;
+  if (!data || typeof data !== 'object') throw new Error('Invalid referral ad progress response');
+
+  const payload = data as Record<string, unknown>;
+  if (typeof payload.view_count !== 'number') throw new Error('Invalid referral ad view count');
+
+  return {
+    viewCount: payload.view_count,
+    rewardGranted: payload.reward_granted === true,
+    rewardClaimed: payload.reward_claimed === true,
+  };
+}
+
+/** Returns only the players invited by the currently authenticated user. */
+export async function getMyReferrals(): Promise<ReferralPlayer[]> {
+  const { data, error } = await supabase.rpc('get_my_referrals');
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    id: String(row.id),
+    name: typeof row.name === 'string' && row.name.trim() ? row.name : 'Player',
+    phone: typeof row.phone === 'string' ? row.phone : '',
+    ad_views: typeof row.ad_views === 'number' ? row.ad_views : 0,
+    reward_granted: row.reward_granted === true,
+  }));
+}
 
 /**
  * Инициализация push-уведомлений
@@ -112,7 +196,7 @@ export async function scheduleDailyReminder(): Promise<void> {
       notifications: [
         {
           id: 1,
-          title: 'Block Blast - Ежедневное задание!',
+          title: 'Money Blast - Ежедневное задание!',
           body: 'Не забудьте выполнить сегодняшнее задание и получить бонусные очки!',
           schedule: {
             at: notificationTime,
@@ -171,8 +255,28 @@ export async function getTodayTask(): Promise<DailyTask | null> {
   }
 }
 
+/** Returns the three daily ticket tasks and their current server-side claim state. */
+export async function getTodayTasks(): Promise<DailyTask[]> {
+  const { data, error } = await supabase.rpc('get_daily_tasks');
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    id: String(row.id),
+    title: typeof row.title === 'string' ? row.title : '',
+    description: typeof row.description === 'string' ? row.description : '',
+    target_score: typeof row.target_score === 'number' ? row.target_score : 0,
+    task_key: typeof row.task_key === 'string' ? row.task_key : '',
+    target_value: typeof row.target_value === 'number' ? row.target_value : 0,
+    reward_points: typeof row.reward_points === 'number' ? row.reward_points : 0,
+    created_at: typeof row.created_at === 'string' ? row.created_at : '',
+    completed: row.completed === true,
+  }));
+}
+
 /**
- * Claims a task reward on the server. A duplicate completion returns 0.
+ * Records one task ticket on the server. A duplicate completion returns 0.
  */
 export async function completeTask(taskId: string): Promise<number | null> {
   try {
@@ -186,6 +290,102 @@ export async function completeTask(taskId: string): Promise<number | null> {
     console.error('Error completing task:', error);
     return null;
   }
+}
+
+/** Claims daily-challenge score milestone rewards once for the challenge date. */
+export async function claimDailyChallengeReward(challengeDay: string, score: number): Promise<number | null> {
+  try {
+    const { data, error } = await supabase.rpc('claim_daily_challenge_reward', {
+      p_challenge_day: challengeDay,
+      p_score: Math.floor(score),
+    });
+
+    if (error) throw error;
+    return typeof data === 'number' ? data : null;
+  } catch (error) {
+    console.error('Error claiming daily challenge reward:', error);
+    return null;
+  }
+}
+
+/** Settles yesterday's daily leaderboard and returns this player's payout. */
+export async function claimDailyLeaderboardRewards(): Promise<number> {
+  try {
+    const { data, error } = await supabase.rpc('claim_previous_daily_leaderboard_rewards');
+
+    if (error) throw error;
+    return typeof data === 'number' && data > 0 ? data : 0;
+  } catch (error) {
+    console.error('Error claiming daily leaderboard rewards:', error);
+    return 0;
+  }
+}
+
+/** Settles all completed daily task draws before the current Ashgabat day. */
+export async function settleDailyTaskDraws(): Promise<number> {
+  try {
+    const { data, error } = await supabase.rpc('settle_daily_task_draws');
+
+    if (error) throw error;
+    return typeof data === 'number' && data > 0 ? data : 0;
+  } catch (error) {
+    console.error('Error settling daily task draws:', error);
+    return 0;
+  }
+}
+
+/** Returns and acknowledges new wallet credits for the administrator. */
+export async function getPendingAdminWalletCreditEvents(): Promise<AdminWalletCreditEvent[]> {
+  const { data, error } = await supabase.rpc('get_pending_wallet_credit_events');
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    id: String(row.id),
+    userId: String(row.user_id),
+    playerName: typeof row.player_name === 'string' ? row.player_name : 'Player',
+    amount: typeof row.amount === 'number' ? row.amount : 0,
+    reason: typeof row.reason === 'string' ? row.reason : 'Wallet credit',
+    createdAt: typeof row.created_at === 'string' ? row.created_at : '',
+  }));
+}
+
+/** Returns the administrator's persistent reward history without acknowledging it. */
+export async function getAdminRewardHistory(limit = 100): Promise<AdminWalletCreditEvent[]> {
+  const { data, error } = await supabase.rpc('get_admin_reward_history', {
+    limit_count: Math.max(1, Math.min(limit, 100)),
+  });
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    id: String(row.id),
+    userId: String(row.user_id),
+    playerName: typeof row.player_name === 'string' ? row.player_name : 'Player',
+    amount: typeof row.amount === 'number' ? row.amount : 0,
+    reason: typeof row.reason === 'string' ? row.reason : 'Wallet credit',
+    createdAt: typeof row.created_at === 'string' ? row.created_at : '',
+  }));
+}
+
+/** Returns aggregate confirmed ad-view counts for the administrator. */
+export async function getAdminAdViewStats(limit = 100): Promise<AdminAdViewStat[]> {
+  const { data, error } = await supabase.rpc('get_admin_ad_view_stats', {
+    limit_count: Math.max(1, Math.min(limit, 100)),
+  });
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.map((row) => ({
+    userId: String(row.user_id),
+    playerName: typeof row.player_name === 'string' && row.player_name.trim() ? row.player_name : 'Player',
+    playerPhone: typeof row.player_phone === 'string' ? row.player_phone : '',
+    viewCount: typeof row.view_count === 'number' ? row.view_count : Number(row.view_count) || 0,
+    lastViewedAt: typeof row.last_viewed_at === 'string' ? row.last_viewed_at : '',
+  }));
 }
 
 export async function getWalletBalance(userId: string): Promise<number> {
@@ -202,4 +402,67 @@ export async function getWalletBalance(userId: string): Promise<number> {
     console.error('Error loading wallet balance:', error);
     return 0;
   }
+}
+
+export async function getPendingWalletWithdrawal(userId: string): Promise<WalletWithdrawalRequest | null> {
+  const { data, error } = await supabase
+    .from('wallet_withdrawal_requests')
+    .select('id, amount, status')
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data || data.status !== 'pending' || typeof data.amount !== 'number') return null;
+  return { id: data.id, amount: data.amount, status: 'pending' };
+}
+
+/** Reserves wallet funds and creates a request visible to the admin account. */
+export async function requestWalletWithdrawal(amount: number): Promise<string> {
+  const { data: requestId, error } = await supabase.rpc('request_wallet_withdrawal', {
+    p_amount: Math.floor(amount),
+  });
+
+  if (error) throw error;
+  if (typeof requestId !== 'string') throw new Error('Withdrawal request was not created');
+  return requestId;
+}
+
+/** Approves or rejects a request as the assigned withdrawal admin. */
+export async function processWalletWithdrawal(
+  requestId: string,
+  action: 'paid' | 'rejected',
+): Promise<'pending' | 'paid' | 'rejected'> {
+  const { data, error } = await supabase.rpc('process_wallet_withdrawal', {
+    p_request_id: requestId,
+    p_action: action,
+  });
+
+  if (error) throw error;
+  if (data !== 'pending' && data !== 'paid' && data !== 'rejected') {
+    throw new Error('Invalid withdrawal processing response');
+  }
+  return data;
+}
+
+export async function getAdminWithdrawalRequests(adminId: string): Promise<AdminWithdrawalRequest[]> {
+  const { data, error } = await supabase
+    .from('wallet_withdrawal_requests')
+    .select('id, user_id, amount, requested_at, profiles!wallet_withdrawal_requests_user_id_fkey(name, phone)')
+    .eq('admin_id', adminId)
+    .eq('status', 'pending')
+    .order('requested_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map((request) => {
+    const profile = Array.isArray(request.profiles) ? request.profiles[0] : request.profiles;
+    return {
+      id: request.id,
+      user_id: request.user_id,
+      amount: request.amount,
+      requested_at: request.requested_at,
+      player_name: profile?.name ?? 'Player',
+      player_phone: profile?.phone ?? '',
+    };
+  });
 }

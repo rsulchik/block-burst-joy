@@ -14,8 +14,8 @@ android {
         applicationId "com.blockblast.joy"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 22
+        versionName "1.1.6"
         manifestPlaceholders = [ADMOB_APP_ID: (project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713')]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -40,8 +40,6 @@ android {
                 throw new GradleException('Release signing is not configured. Add android/keystore.properties and the upload keystore.')
             }
             signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
 }

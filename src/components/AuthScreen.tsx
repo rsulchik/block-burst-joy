@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { extractReferralCode, login, register, type AuthUser } from "@/lib/auth-supabase";
+import { tr, type Language } from "@/lib/i18n";
 
 type Mode = "login" | "register";
 
 type Props = {
   onAuth: (user: AuthUser) => void;
+  language: Language;
+  onLanguageChange: (language: Language) => void;
 };
 
-export default function AuthScreen({ onAuth }: Props) {
+export default function AuthScreen({ onAuth, language, onLanguageChange }: Props) {
   const initialReferralCode =
     typeof window === "undefined" ? "" : extractReferralCode(window.location.href) ?? "";
   const [mode, setMode] = useState<Mode>(initialReferralCode ? "register" : "login");
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+993");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [referral, setReferral] = useState(initialReferralCode);
@@ -33,7 +36,7 @@ export default function AuthScreen({ onAuth }: Props) {
     try {
       if (mode === "register") {
         if (password !== password2) {
-          setError("Parollar gabat gelenok");
+          setError(tr(language, "Parollar gabat gelenok"));
           return;
         }
         const res = await register(name, phone, password, referral);
@@ -61,8 +64,12 @@ export default function AuthScreen({ onAuth }: Props) {
         <p className="brand-title text-4xl text-foreground">
           MONEY<span className="text-primary"> BLAST</span>
         </p>
+        <div className="mt-4 flex justify-center gap-2" aria-label={tr(language, "Dil")}>
+          <button type="button" className={`rounded-full px-3 py-1 text-xs font-bold ${language === "ru" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`} onClick={() => onLanguageChange("ru")}>RU</button>
+          <button type="button" className={`rounded-full px-3 py-1 text-xs font-bold ${language === "tk" ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`} onClick={() => onLanguageChange("tk")}>TM</button>
+        </div>
         <p className="mt-3 text-sm font-semibold text-muted-foreground">
-          {mode === "login" ? "Oýnamak üçin registrasiýa ediň" : "Akkaunt düzmek"}
+          {tr(language, mode === "login" ? "Oýnamak üçin registrasiýa ediň" : "Akkaunt düzmek")}
         </p>
       </div>
 
@@ -72,21 +79,21 @@ export default function AuthScreen({ onAuth }: Props) {
           className={`auth-tab ${mode === "login" ? "auth-tab-active" : ""}`}
           onClick={() => switchMode("login")}
         >
-          Girmek
+          {tr(language, "Girmek")}
         </button>
         <button
           type="button"
           className={`auth-tab ${mode === "register" ? "auth-tab-active" : ""}`}
           onClick={() => switchMode("register")}
         >
-          Registrasiýa
+          {tr(language, "Registrasiýa")}
         </button>
       </div>
 
       <form className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-3" onSubmit={submit}>
         {mode === "register" && (
           <label className="auth-field">
-            <span>Ady</span>
+            <span>{tr(language, "Ady")}</span>
             <input
               className="auth-input"
               type="text"
@@ -101,7 +108,7 @@ export default function AuthScreen({ onAuth }: Props) {
         )}
 
         <label className="auth-field">
-          <span>Telefon nomery</span>
+            <span>{tr(language, "Telefon nomery")}</span>
           <input
             className="auth-input"
             type="tel"
@@ -115,46 +122,48 @@ export default function AuthScreen({ onAuth }: Props) {
         </label>
 
         <label className="auth-field">
-          <span>Parol</span>
+            <span>{tr(language, "Parol")}</span>
           <input
             className="auth-input"
             type="password"
             autoComplete={mode === "login" ? "current-password" : "new-password"}
-            placeholder="iň azyndan 4 simwol"
+            placeholder={tr(language, "iň azyndan 6 simwol")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={4}
+            minLength={mode === "register" ? 6 : undefined}
           />
         </label>
 
         {mode === "register" && (
           <label className="auth-field">
-            <span>Paroly täzeden ýazyň</span>
+            <span>{tr(language, "Paroly täzeden ýazyň")}</span>
             <input
               className="auth-input"
               type="password"
               autoComplete="new-password"
-              placeholder="Ýene bir gezek"
+              placeholder={tr(language, "Ýene bir gezek")}
               value={password2}
               onChange={(e) => setPassword2(e.target.value)}
               required
-              minLength={4}
+              minLength={6}
             />
           </label>
         )}
 
         {mode === "register" && (
           <label className="auth-field">
-            <span>Çakylyk linki ýa-da kody (islege görä)</span>
+            <span>{tr(language, "Inviter phone number (optional)")}</span>
             <input
               className="auth-input"
-              type="text"
+              type="tel"
+              inputMode="numeric"
+              pattern="[0-9]*"
               autoComplete="off"
-              placeholder="https://.../?ref=..."
+              placeholder="99364666949"
               value={referral}
-              onChange={(e) => setReferral(e.target.value)}
-              maxLength={300}
+              onChange={(e) => setReferral(e.target.value.replace(/\D/g, "").slice(0, 15))}
+              maxLength={15}
             />
           </label>
         )}
@@ -162,7 +171,7 @@ export default function AuthScreen({ onAuth }: Props) {
         {error && <p className="auth-error">{error}</p>}
 
         <button className="btn-primary btn-pulse mt-4 w-full" type="submit" disabled={busy}>
-          {busy ? "Garaşýaň…" : mode === "login" ? "Girmek" : "Registrilenmek"}
+          {tr(language, busy ? "Garaşýaň…" : mode === "login" ? "Girmek" : "Registrilenmek")}
         </button>
       </form>
 

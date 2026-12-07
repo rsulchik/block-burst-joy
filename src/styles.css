@@ -144,7 +144,7 @@
   }
 }
 
-/* ===== Block Blast design tokens ===== */
+/* ===== Money Blast design tokens ===== */
 :root {
   --background: oklch(0.15 0.02 240);
   --foreground: oklch(0.97 0.01 85);
@@ -897,6 +897,89 @@
   background: linear-gradient(90deg, var(--b7), oklch(0.9 0.16 75), var(--b0));
   box-shadow: 0 0 0.8rem oklch(0.85 0.16 75 / 65%);
   animation: loading-progress 1.55s ease-in-out infinite;
+}
+
+.ad-loading-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: oklch(0.08 0.018 245 / 88%);
+  backdrop-filter: blur(8px);
+}
+
+.ad-loading-card {
+  display: flex;
+  width: min(100%, 21rem);
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid oklch(1 0 0 / 12%);
+  border-radius: 1.5rem;
+  background: linear-gradient(145deg, oklch(0.19 0.035 250), oklch(0.12 0.025 245));
+  padding: 2rem 1.5rem;
+  text-align: center;
+  box-shadow: 0 1.5rem 4rem oklch(0 0 0 / 45%);
+}
+
+.ad-loading-spinner {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 3px solid oklch(1 0 0 / 18%);
+  border-top-color: oklch(0.82 0.16 75);
+  border-radius: 50%;
+  animation: ad-loading-spin 0.8s linear infinite;
+}
+
+.ad-loading-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.ad-loading-progress {
+  width: 100%;
+}
+
+.ad-loading-progress-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ad-loading-progress span {
+  width: 0;
+  animation: none;
+  transition: width 300ms ease-out;
+}
+
+.ad-loading-percent {
+  min-width: 2.5rem;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: right;
+}
+
+.ad-loading-caption {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+}
+
+@keyframes ad-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-loading-spinner {
+    animation-duration: 2s;
+  }
 }
 
 .loading-label {

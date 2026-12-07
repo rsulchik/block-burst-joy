@@ -34,18 +34,16 @@ export function extractReferralCode(input: string): string | null {
     }
   }
 
-  const normalized = candidate.replace(/[^a-z0-9]/gi, "").toLowerCase();
-  if (
-    normalized.length !== REFERRAL_CODE_LENGTH &&
-    normalized.length !== LEGACY_REFERRAL_CODE_LENGTH
-  ) {
-    return null;
-  }
+  const phoneDigits = candidate.replace(/\D/g, "");
+  const isPhone = /^[+\d\s()-]+$/.test(candidate) && /^\d{10,15}$/.test(phoneDigits);
+  if (isPhone) return phoneDigits;
 
+  const normalized = candidate.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  if (normalized.length !== REFERRAL_CODE_LENGTH && normalized.length !== LEGACY_REFERRAL_CODE_LENGTH) return null;
   return normalized;
 }
 
-export function referralLinkFor(userId: string): string {
+export function referralLinkFor(phone: string): string {
   const configuredBaseUrl = import.meta.env["VITE_REFERRAL_BASE_URL"]?.trim();
   const browserBaseUrl =
     typeof window !== "undefined" &&
@@ -55,7 +53,8 @@ export function referralLinkFor(userId: string): string {
       : "";
   const baseUrl = (configuredBaseUrl || browserBaseUrl || "https://blockblast.app").replace(/\/+$/, "");
 
-  return `${baseUrl}/?ref=${referralCodeForUser(userId)}`;
+  const digitsOnlyPhone = normalizePhone(phone);
+  return `${baseUrl}/?ref=${encodeURIComponent(digitsOnlyPhone)}`;
 }
 
 /** Нормализация телефона: только цифры, 8XXXXXXXXXX → 7XXXXXXXXXX */
@@ -90,7 +89,7 @@ export async function register(
   if (normalized.length < 10 || normalized.length > 15) {
     return { ok: false, error: "Введите корректный номер телефона" };
   }
-  if (password.length < 4) return { ok: false, error: "Пароль — минимум 4 символа" };
+  if (password.length < 6) return { ok: false, error: "Пароль — минимум 6 символов" };
   if (referralInput.trim() && !referralCode) {
     return { ok: false, error: "Введите корректную реферальную ссылку или код" };
   }
@@ -240,6 +239,32 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     id: session.user.id,
     name: profile.name,
     phone: profile.phone,
+  };
+}
+
+export async function updateProfileName(userId: string, name: string): Promise<AuthResult> {
+  const trimmedName = name.trim();
+  if (trimmedName.length < 2) return { ok: false, error: "Введите имя (минимум 2 символа)" };
+  if (trimmedName.length > 32) return { ok: false, error: "Имя слишком длинное" };
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .update({ name: trimmedName })
+    .eq("id", userId)
+    .select("name, phone")
+    .single();
+
+  if (error || !profile) {
+    console.error("Profile name update error:", error);
+    return { ok: false, error: "Не удалось сохранить имя" };
+  }
+
+  const { error: metadataError } = await supabase.auth.updateUser({ data: { name: trimmedName } });
+  if (metadataError) console.warn("Auth metadata name update failed:", metadataError);
+
+  return {
+    ok: true,
+    user: { id: userId, name: profile.name, phone: profile.phone },
   };
 }
 

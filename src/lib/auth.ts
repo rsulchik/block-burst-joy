@@ -92,7 +92,7 @@ export async function register(name: string, phone: string, password: string): P
   if (normalized.length < 10 || normalized.length > 15) {
     return { ok: false, error: "Введите корректный номер телефона" };
   }
-  if (password.length < 4) return { ok: false, error: "Пароль — минимум 4 символа" };
+  if (password.length < 6) return { ok: false, error: "Пароль — минимум 6 символов" };
 
   const users = loadUsers();
   if (users.some((u) => u.phone === normalized)) {
