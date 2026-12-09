@@ -55,6 +55,11 @@ const ru: Record<string, string> = {
   "Daily task draw reward": "Награда за розыгрыш заданий", "Wallet credit": "Начисление в кошелёк",
   "Ad view notifications": "Уведомления о просмотрах рекламы", "No ad view notifications.": "Просмотров рекламы пока нет.",
   "Ad views: {count}": "Просмотров: {count}",
+  "Add leaderboard points": "Добавить очки в рейтинг", "Added points appear in today's rating and the all-time top.": "Начисленные очки появятся в рейтинге дня и топе за всё время.",
+  "Player": "Участник", "No players found": "Участники не найдены", "Today": "Сегодня", "All-time": "За всё время",
+  "Points to add": "Сколько очков добавить", "Add points": "Добавить очки", "Adding...": "Начисляем…",
+  "Points added: {points} · Today: {daily} · All-time: {allTime}": "Добавлено: {points} · Сегодня: {daily} · За всё время: {allTime}",
+  "Could not add points.": "Не удалось добавить очки.",
   "Daily tasks": "Задания на сегодня", "Play 10 games": "Сыграть 10 игр", "Score 2222 points": "Набрать 2222 очка",
   "Score 3333 points": "Набрать 3333 очка", "Make 5 double combos": "Сделать 5 комбо 2×", "Make 3 triple combos": "Сделать 3 комбо 3×",
   "Daily task draw info": "За каждое задание — 1 билет. За все 5 — ещё 1 билет. Розыгрыш: до 3 победителей по 5 м.",
@@ -122,6 +127,17 @@ export function tr(language: Language, key: string) {
   if (key === "Ad view notifications") return "Mahabat görşüniň bildirişleri";
   if (key === "No ad view notifications.") return "Entäk mahabat görlenok.";
   if (key === "Ad views: {count}") return "Mahabat görlen sany: {count}";
+  if (key === "Add leaderboard points") return "Reýtinge oçko goş";
+  if (key === "Added points appear in today's rating and the all-time top.") return "Goşulan oçkolar şu günüň reýtinginde we ähli wagtlaryň topunda görüner.";
+  if (key === "Player") return "Oýunçy";
+  if (key === "No players found") return "Oýunçy tapylmady";
+  if (key === "Today") return "Şu gün";
+  if (key === "All-time") return "Ähli wagt";
+  if (key === "Points to add") return "Goşuljak oçko";
+  if (key === "Add points") return "Oçko goş";
+  if (key === "Adding...") return "Goşulýar...";
+  if (key === "Points added: {points} · Today: {daily} · All-time: {allTime}") return "Goşuldy: {points} · Şu gün: {daily} · Ähli wagt: {allTime}";
+  if (key === "Could not add points.") return "Oçko goşup bolmady.";
   if (key === "You received {reward} m") return "Gapjyga {reward} m goşuldy";
   if (key === "Daily tasks") return "Şu günüň ýumuşlary";
   if (key === "Oýnamak üçin registrasiýa ediň") return "Nomer we parol bilen oýuna giriň";

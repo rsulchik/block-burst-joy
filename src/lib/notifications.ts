@@ -54,6 +54,22 @@ export type AdminAdViewStat = {
   lastViewedAt: string;
 };
 
+export type AdminScorePlayer = {
+  userId: string;
+  playerName: string;
+  playerPhone: string;
+  dailyScore: number;
+  allTimeScore: number;
+};
+
+export type AdminScoreAdjustment = {
+  userId: string;
+  playerName: string;
+  pointsAdded: number;
+  dailyScore: number;
+  allTimeScore: number;
+};
+
 export type ReferralPlayer = {
   id: string;
   name: string;
@@ -386,6 +402,49 @@ export async function getAdminAdViewStats(limit = 100): Promise<AdminAdViewStat[
     viewCount: typeof row.view_count === 'number' ? row.view_count : Number(row.view_count) || 0,
     lastViewedAt: typeof row.last_viewed_at === 'string' ? row.last_viewed_at : '',
   }));
+}
+
+/** Returns players that the administrator can choose for a score adjustment. */
+export async function getAdminScorePlayers(limit = 1000): Promise<AdminScorePlayer[]> {
+  const { data, error } = await supabase.rpc('get_admin_score_players', {
+    limit_count: Math.max(1, Math.min(limit, 1000)),
+  });
+
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+
+  return data.flatMap((row) => {
+    if (!row || typeof row !== 'object' || typeof row.user_id !== 'string') return [];
+    return [{
+      userId: row.user_id,
+      playerName: typeof row.player_name === 'string' && row.player_name.trim() ? row.player_name : 'Player',
+      playerPhone: typeof row.player_phone === 'string' ? row.player_phone : '',
+      dailyScore: Number(row.daily_score) || 0,
+      allTimeScore: Number(row.all_time_score) || 0,
+    }];
+  });
+}
+
+/** Adds points to today's rating and the permanent all-time rating. */
+export async function adminAddLeaderboardPoints(userId: string, points: number): Promise<AdminScoreAdjustment> {
+  const { data, error } = await supabase.rpc('admin_add_leaderboard_points', {
+    p_user_id: userId,
+    p_points: Math.floor(points),
+  });
+
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== 'object' || typeof row.user_id !== 'string') {
+    throw new Error('Invalid score adjustment response');
+  }
+
+  return {
+    userId: row.user_id,
+    playerName: typeof row.player_name === 'string' ? row.player_name : 'Player',
+    pointsAdded: Number(row.points_added) || 0,
+    dailyScore: Number(row.daily_score) || 0,
+    allTimeScore: Number(row.all_time_score) || 0,
+  };
 }
 
 export async function getWalletBalance(userId: string): Promise<number> {

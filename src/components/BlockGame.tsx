@@ -68,6 +68,8 @@ import {
   getPendingAdminWalletCreditEvents,
   getAdminRewardHistory,
   getAdminAdViewStats,
+  getAdminScorePlayers,
+  adminAddLeaderboardPoints,
   requestWalletWithdrawal,
   processWalletWithdrawal,
   getMyReferrals,
@@ -75,6 +77,8 @@ import {
   type DailyTask,
   type AdminWalletCreditEvent,
   type AdminAdViewStat,
+  type AdminScorePlayer,
+  type AdminScoreAdjustment,
   type WalletWithdrawalRequest,
   type AdminWithdrawalRequest,
   type ReferralPlayer,
@@ -439,6 +443,12 @@ export default function BlockGame() {
   const [adminRewardHistoryOpen, setAdminRewardHistoryOpen] = useState(false);
   const [adminAdViewStats, setAdminAdViewStats] = useState<AdminAdViewStat[]>([]);
   const [adminAdViewStatsOpen, setAdminAdViewStatsOpen] = useState(false);
+  const [adminScorePlayers, setAdminScorePlayers] = useState<AdminScorePlayer[]>([]);
+  const [adminScorePlayerId, setAdminScorePlayerId] = useState("");
+  const [adminScoreAmount, setAdminScoreAmount] = useState("");
+  const [adminScoreSubmitting, setAdminScoreSubmitting] = useState(false);
+  const [adminScoreFeedback, setAdminScoreFeedback] = useState<"success" | "error" | null>(null);
+  const [adminScoreResult, setAdminScoreResult] = useState<AdminScoreAdjustment | null>(null);
   const [adminWithdrawalProcessing, setAdminWithdrawalProcessing] = useState<string | null>(null);
   const [adminWithdrawalActionError, setAdminWithdrawalActionError] = useState(false);
   const [withdrawalFeedback, setWithdrawalFeedback] = useState<"submitted" | "error" | null>(null);
@@ -1496,6 +1506,8 @@ export default function BlockGame() {
     setWithdrawalFeedback(null);
     setNameFeedback(null);
     setNameDraft(userRef.current?.name ?? "");
+    setAdminScoreFeedback(null);
+    setAdminScoreResult(null);
     setReferralsLoading(true);
     setScreen("profile");
     const u = userRef.current;
@@ -1516,11 +1528,17 @@ export default function BlockGame() {
             console.error("Error loading admin ad view stats:", error);
             return [] as AdminAdViewStat[];
           }),
+          getAdminScorePlayers().catch((error) => {
+            console.error("Error loading admin score players:", error);
+            return [] as AdminScorePlayer[];
+          }),
         ])
-          .then(([requests, rewards, adViews]) => {
+          .then(([requests, rewards, adViews, scorePlayers]) => {
             setAdminWithdrawalRequests(requests);
             setAdminRewardHistory(rewards);
             setAdminAdViewStats(adViews);
+            setAdminScorePlayers(scorePlayers);
+            setAdminScorePlayerId((selectedId) => selectedId || scorePlayers[0]?.userId || "");
           })
           .catch((error) => console.error("Error loading admin profile notifications:", error));
       }
@@ -1537,11 +1555,20 @@ export default function BlockGame() {
           console.error("Error refreshing admin ad view stats:", error);
           return [] as AdminAdViewStat[];
         }),
+        getAdminScorePlayers().catch((error) => {
+          console.error("Error refreshing admin score players:", error);
+          return [] as AdminScorePlayer[];
+        }),
       ])
-        .then(([requests, rewards, adViews]) => {
+        .then(([requests, rewards, adViews, scorePlayers]) => {
           setAdminWithdrawalRequests(requests);
           setAdminRewardHistory(rewards);
           setAdminAdViewStats(adViews);
+          setAdminScorePlayers(scorePlayers);
+          setAdminScorePlayerId((selectedId) => {
+            if (selectedId && scorePlayers.some((player) => player.userId === selectedId)) return selectedId;
+            return scorePlayers[0]?.userId || "";
+          });
         })
         .catch((error) => console.error("Error refreshing admin profile notifications:", error));
     };
@@ -1611,6 +1638,36 @@ export default function BlockGame() {
       setAdminWithdrawalActionError(true);
     } finally {
       setAdminWithdrawalProcessing(null);
+    }
+  };
+
+  const addAdminLeaderboardPoints = async () => {
+    const points = Number(adminScoreAmount);
+    if (
+      adminScoreSubmitting ||
+      !adminScorePlayerId ||
+      !Number.isInteger(points) ||
+      points < 1 ||
+      points > 1_000_000
+    ) {
+      return;
+    }
+
+    setAdminScoreSubmitting(true);
+    setAdminScoreFeedback(null);
+    setAdminScoreResult(null);
+    try {
+      const result = await adminAddLeaderboardPoints(adminScorePlayerId, points);
+      setAdminScoreResult(result);
+      setAdminScoreAmount("");
+      setAdminScoreFeedback("success");
+      const players = await getAdminScorePlayers().catch(() => [] as AdminScorePlayer[]);
+      setAdminScorePlayers(players);
+    } catch (error) {
+      console.error("Error adding leaderboard points:", error);
+      setAdminScoreFeedback("error");
+    } finally {
+      setAdminScoreSubmitting(false);
     }
   };
 
@@ -2007,6 +2064,74 @@ export default function BlockGame() {
               )}
               {adminWithdrawalActionError && (
                 <p className="mt-2 text-xs font-semibold text-destructive" role="status">{tr(language, "Could not process withdrawal request.")}</p>
+              )}
+            </div>
+            <div className="mt-4 w-full max-w-xs rounded-2xl bg-card/70 p-4 text-left">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">{tr(language, "Add leaderboard points")}</p>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                {tr(language, "Added points appear in today's rating and the all-time top.")}
+              </p>
+              <label className="mt-3 block text-xs font-bold text-foreground" htmlFor="admin-score-player">
+                {tr(language, "Player")}
+              </label>
+              <select
+                id="admin-score-player"
+                value={adminScorePlayerId}
+                onChange={(event) => { setAdminScorePlayerId(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); }}
+                className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-semibold text-foreground outline-none focus:border-primary"
+                disabled={adminScoreSubmitting || adminScorePlayers.length === 0}
+              >
+                {adminScorePlayers.length === 0 ? (
+                  <option value="">{tr(language, "No players found")}</option>
+                ) : (
+                  adminScorePlayers.map((player) => (
+                    <option key={player.userId} value={player.userId}>
+                      {player.playerName} · {player.playerPhone || "—"}
+                    </option>
+                  ))
+                )}
+              </select>
+              {adminScorePlayerId && (() => {
+                const selectedPlayer = adminScorePlayers.find((player) => player.userId === adminScorePlayerId);
+                if (!selectedPlayer) return null;
+                return (
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    {tr(language, "Today")}: {selectedPlayer.dailyScore} · {tr(language, "All-time")}: {selectedPlayer.allTimeScore}
+                  </p>
+                );
+              })()}
+              <label className="mt-3 block text-xs font-bold text-foreground" htmlFor="admin-score-amount">
+                {tr(language, "Points to add")}
+              </label>
+              <input
+                id="admin-score-amount"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={1000000}
+                step={1}
+                value={adminScoreAmount}
+                onChange={(event) => { setAdminScoreAmount(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); }}
+                className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-base font-semibold text-foreground outline-none focus:border-primary"
+              />
+              <button
+                type="button"
+                className="btn-primary mt-3 w-full disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={adminScoreSubmitting || !adminScorePlayerId || !Number.isInteger(Number(adminScoreAmount)) || Number(adminScoreAmount) < 1 || Number(adminScoreAmount) > 1000000}
+                onClick={() => { void addAdminLeaderboardPoints(); sfxButton(); }}
+              >
+                {tr(language, adminScoreSubmitting ? "Adding..." : "Add points")}
+              </button>
+              {adminScoreFeedback === "success" && adminScoreResult && (
+                <p className="mt-2 text-xs font-semibold text-primary" role="status">
+                  {tr(language, "Points added: {points} · Today: {daily} · All-time: {allTime}")
+                    .replace("{points}", String(adminScoreResult.pointsAdded))
+                    .replace("{daily}", String(adminScoreResult.dailyScore))
+                    .replace("{allTime}", String(adminScoreResult.allTimeScore))}
+                </p>
+              )}
+              {adminScoreFeedback === "error" && (
+                <p className="mt-2 text-xs font-semibold text-destructive" role="status">{tr(language, "Could not add points.")}</p>
               )}
             </div>
             <div className="mt-4 w-full max-w-xs rounded-2xl bg-card/70 p-4 text-left">
