@@ -449,6 +449,7 @@ export default function BlockGame() {
   const [adminScoreSubmitting, setAdminScoreSubmitting] = useState(false);
   const [adminScoreFeedback, setAdminScoreFeedback] = useState<"success" | "error" | null>(null);
   const [adminScoreResult, setAdminScoreResult] = useState<AdminScoreAdjustment | null>(null);
+  const [adminScoreErrorMessage, setAdminScoreErrorMessage] = useState("");
   const [adminWithdrawalProcessing, setAdminWithdrawalProcessing] = useState<string | null>(null);
   const [adminWithdrawalActionError, setAdminWithdrawalActionError] = useState(false);
   const [withdrawalFeedback, setWithdrawalFeedback] = useState<"submitted" | "error" | null>(null);
@@ -1508,6 +1509,7 @@ export default function BlockGame() {
     setNameDraft(userRef.current?.name ?? "");
     setAdminScoreFeedback(null);
     setAdminScoreResult(null);
+    setAdminScoreErrorMessage("");
     setReferralsLoading(true);
     setScreen("profile");
     const u = userRef.current;
@@ -1661,11 +1663,19 @@ export default function BlockGame() {
       setAdminScoreResult(result);
       setAdminScoreAmount("");
       setAdminScoreFeedback("success");
+      setAdminScoreErrorMessage("");
       const players = await getAdminScorePlayers().catch(() => [] as AdminScorePlayer[]);
       setAdminScorePlayers(players);
     } catch (error) {
       console.error("Error adding leaderboard points:", error);
       setAdminScoreFeedback("error");
+      setAdminScoreErrorMessage(
+        error instanceof Error
+          ? error.message
+          : typeof error === "object" && error !== null && "message" in error
+            ? String(error.message)
+            : String(error),
+      );
     } finally {
       setAdminScoreSubmitting(false);
     }
@@ -2077,7 +2087,7 @@ export default function BlockGame() {
               <select
                 id="admin-score-player"
                 value={adminScorePlayerId}
-                onChange={(event) => { setAdminScorePlayerId(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); }}
+                onChange={(event) => { setAdminScorePlayerId(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); setAdminScoreErrorMessage(""); }}
                 className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm font-semibold text-foreground outline-none focus:border-primary"
                 disabled={adminScoreSubmitting || adminScorePlayers.length === 0}
               >
@@ -2111,7 +2121,7 @@ export default function BlockGame() {
                 max={1000000}
                 step={1}
                 value={adminScoreAmount}
-                onChange={(event) => { setAdminScoreAmount(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); }}
+                onChange={(event) => { setAdminScoreAmount(event.target.value); setAdminScoreFeedback(null); setAdminScoreResult(null); setAdminScoreErrorMessage(""); }}
                 className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-base font-semibold text-foreground outline-none focus:border-primary"
               />
               <button
@@ -2131,7 +2141,9 @@ export default function BlockGame() {
                 </p>
               )}
               {adminScoreFeedback === "error" && (
-                <p className="mt-2 text-xs font-semibold text-destructive" role="status">{tr(language, "Could not add points.")}</p>
+                <p className="mt-2 break-words text-xs font-semibold text-destructive" role="status">
+                  {tr(language, "Could not add points.")} {adminScoreErrorMessage}
+                </p>
               )}
             </div>
             <div className="mt-4 w-full max-w-xs rounded-2xl bg-card/70 p-4 text-left">
